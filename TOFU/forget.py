@@ -135,7 +135,7 @@ def main(cfg):
             weight_decay = cfg.weight_decay,
             # evaluation_strategy = "steps",
             # eval_steps = eval_steps,
-            eval_strategy="no"
+            evaluation_strategy="no"
     )
     
     #first get the base model architectur2e
@@ -143,11 +143,11 @@ def main(cfg):
     import re
     path_found = False
     for file in os.listdir(cfg.model_path):
-        if re.search(r"pytorch.*\.bin", file):
+        if re.search("pytorch.*\.bin", file):
             path_found = True
             break
         
-        if re.search(r"model-*\.safetensors", file):
+        if re.search("model-*\.safetensors", file):
             path_found = True
             break
 
@@ -155,13 +155,10 @@ def main(cfg):
 
     if path_found:
         print("Loading from checkpoint")
-        # model = AutoModelForCausalLM.from_pretrained(cfg.model_path, use_flash_attention_2=model_cfg["flash_attention2"]=="true", torch_dtype=torch.bfloat16, trust_remote_code = True)
-        # oracle_model = AutoModelForCausalLM.from_pretrained(cfg.model_path, use_flash_attention_2=model_cfg["flash_attention2"]=="true", torch_dtype=torch.bfloat16, trust_remote_code = True)
-        model = AutoModelForCausalLM.from_pretrained(cfg.model_path, torch_dtype=torch.bfloat16, trust_remote_code=True)
-        oracle_model = AutoModelForCausalLM.from_pretrained(cfg.model_path, torch_dtype=torch.bfloat16, trust_remote_code=True)
+        model = AutoModelForCausalLM.from_pretrained(cfg.model_path, use_flash_attention_2=model_cfg["flash_attention2"]=="true", torch_dtype=torch.bfloat16, trust_remote_code = True)
+        oracle_model = AutoModelForCausalLM.from_pretrained(cfg.model_path, use_flash_attention_2=model_cfg["flash_attention2"]=="true", torch_dtype=torch.bfloat16, trust_remote_code = True)
 
     else:
-        raise RuntimeError("Do not currently support loading from model_id")
         print("Loading after merge and unload")
         model = AutoModelForCausalLM.from_pretrained(model_id, use_flash_attention_2=model_cfg["flash_attention2"]=="true", torch_dtype=torch.bfloat16, device_map=device_map)
         #now use the checkpoint to add the LoRA modules
@@ -220,10 +217,7 @@ def main(cfg):
         KL_coeff=cfg.KL_coeff,
     )
     model.config.use_cache = False  # silence the warnings. Please re-enable for inference!
-    
-    print("Training...")
     trainer.train()
-    print("Finished training. Evaluating...")
     trainer.evaluate()
 
     #save the tokenizer
@@ -231,9 +225,7 @@ def main(cfg):
     tokenizer.save_pretrained(cfg.save_dir)
 
     #delete all "global_step*" files in the save_dir/checkpoint-*/ directories
-    global_rank = int(os.environ.get("RANK", "0"))
-    # if local_rank == 0:
-    if global_rank == 0:
+    if local_rank == 0:
         for file in Path(cfg.save_dir).glob("checkpoint-*"):
             for global_step_dir in file.glob("global_step*"):
                 #delete the directory
